@@ -1,5 +1,6 @@
 import { Catalog } from "./catalog.js";
-import { plan, readDemands, siteReport, statusOption, ticketReport } from "./dispatch.js";
+import { siteReport, statusOption, ticketReport } from "./dispatch.js";
+import { allocateCandidates, comparePrevious, planDocument } from "./allocation.js";
 import { certify, currentEvidence, proofList, receiptEvidence, selectionFor, verify } from "./evidence.js";
 import { identifier, language, whole } from "./exchange.js";
 import { InputError, requireInput } from "./markup.js";
@@ -23,6 +24,8 @@ const commands={
   tickets:["site","after","limit","status"],
   site:["id"],
   plan:["demand"],
+  allocate:["candidates","previous","demand"],
+  candidates:["candidates","previous","demand"],
   reconcile:["tally"],
   receipts:["source","after","limit"],
   trace:["from","to"],
@@ -115,7 +118,19 @@ async function execute(command:Command,options:Options) {
     case "site":
       return siteReport(ledger,options.id("id"));
     case "plan":
-      return plan(ledger,readDemands(await readSmall(options.get("demand"),1024*1024)));
+      return planDocument(ledger, await readSmall(options.get("demand"),1024*1024));
+    case "allocate":
+    case "candidates": {
+      const candidatePath = options.optional("candidates") ?? options.optional("demand");
+      requireInput(candidatePath !== undefined, "candidates", 0, "缺少 --candidates 候领登记文件");
+      const report = allocateCandidates(ledger,
+        await readSmall(candidatePath,1024*1024));
+      const previous = options.optional("previous");
+      if (previous !== undefined) {
+        return comparePrevious(ledger, report, await readSmall(previous,4*1024*1024));
+      }
+      return report;
+    }
     case "reconcile":
       return reconcile(ledger,tallyFrom(await readSmall(options.get("tally"),4*1024*1024)));
     case "receipts":

@@ -1,0 +1,43 @@
+[
+  {
+    "source": "donor",
+    "id": "Stock",
+    "date": "2026-12-01",
+    "edition": 1,
+    "cancelled": false,
+    "entries": [
+      { "kind": "book", "sku": "Garden", "language": "km", "title": "花园图册·第二版", "copies": 6, "edition": 2 },
+      { "kind": "send", "sku": "Garden", "language": "km", "site": "sun", "ticket": "Prior", "copies": 2 }
+    ]
+  },
+  {
+    "source": "local",
+    "id": "LocalStock",
+    "date": "2026-12-01",
+    "edition": 1,
+    "cancelled": false,
+    "entries": [
+      { "kind": "book", "sku": "Garden", "language": "km", "title": "花园图册·第一版", "copies": 6, "edition": 1 }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "Receipt",
+    "date": "2026-12-02",
+    "edition": 2,
+    "cancelled": false,
+    "entries": [
+      { "kind": "receive", "sku": "Garden", "language": "km", "site": "sun", "ticket": "Prior", "copies": 2 }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "Dispatch",
+    "date": "2026-12-03",
+    "edition": 3,
+    "cancelled": false,
+    "entries": [
+      { "kind": "send", "sku": "Garden", "language": "km", "site": "ridge", "ticket": "RidgePlan", "copies": 4 }
+    ]
+  }
+]

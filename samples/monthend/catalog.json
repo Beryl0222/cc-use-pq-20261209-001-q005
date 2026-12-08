@@ -1,0 +1,48 @@
+{
+  "sources": [
+    {
+      "id": "donor",
+      "languages": ["km", "zh"],
+      "sites": ["river", "ridge", "sun", "harbor"],
+      "maximum": 200
+    },
+    {
+      "id": "local",
+      "languages": ["km"],
+      "sites": ["river", "harbor"],
+      "maximum": 200
+    }
+  ],
+  "sites": [
+    {
+      "id": "river",
+      "name": "河畔书屋",
+      "capacity": [
+        { "language": "km", "limit": 5 },
+        { "language": "zh", "limit": 4 }
+      ]
+    },
+    {
+      "id": "ridge",
+      "name": "山脊书屋",
+      "capacity": [
+        { "language": "km", "limit": 4 }
+      ]
+    },
+    {
+      "id": "sun",
+      "name": "晴日书屋",
+      "capacity": [
+        { "language": "km", "limit": 3 },
+        { "language": "zh", "limit": 6 }
+      ]
+    },
+    {
+      "id": "harbor",
+      "name": "港湾书屋",
+      "capacity": [
+        { "language": "km", "limit": 4 }
+      ]
+    }
+  ]
+}

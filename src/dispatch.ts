@@ -1,14 +1,52 @@
-import { type Ledger, type Stock, type Ticket } from "./ledger.js";
+import { type Ledger, type Ticket } from "./ledger.js";
+import { readCandidate, solveCandidates, type CandidateResult, type VersionSpec } from "./allocation.js";
 import { identifier, language, whole } from "./exchange.js";
 import { requireInput } from "./markup.js";
 
+// 候领批次全局配发能力同时从规划模块导出，便于既有调用方复用。
+export {
+  ALLOCATION_CALIBER,
+  allocateCandidates,
+  allocate,
+  readCandidates,
+  parseCandidates,
+  readCandidate,
+  solveCandidates,
+  planDocument,
+  planCandidates,
+  comparePrevious,
+  assertPlanFeasible,
+} from "./allocation.js";
+export type {
+  AllocationReport,
+  AllocationTotals,
+  CandidateRequest,
+  CandidateResult,
+  CandidateStatus,
+  AllocationLine,
+  AllocationReason,
+  VersionSpec,
+  ContinuityLine,
+} from "./allocation.js";
+
 export type TicketStatus = "in_transit" | "partial" | "completed" | "withdrawn";
+
+/**
+ * 一条书目需求。前五个字段是既有需求口径；带月底候领扩展字段时，
+ * plan 会按 allocation.ts 的全局候选口径统一选择。
+ */
 export interface Demand {
   site: string;
   language: string;
   maximum: number;
   minimumEdition: number;
   preferred: string[];
+  /** 最低可开份数（0/缺省表示允许部分满足）。 */
+  minimumCopies?: number;
+  /** 归一化后的可替代版本。 */
+  versions?: VersionSpec[];
+  /** 交班核对用的稳定登记编号。 */
+  id?: string | null;
 }
 
 function pending(ticket: Ticket) {
@@ -62,56 +100,57 @@ export function statusOption(value?: string): TicketStatus | undefined {
   return selected;
 }
 
-function readDemand(value: unknown, index:number): Demand {
-  requireInput(value && typeof value === "object" && !Array.isArray(value),"demand",index,"需要书目需求对象");
-  const row=value as Record<string,unknown>;
-  const required=["site","language","maximum","minimumEdition","preferred"];
-  requireInput(Object.keys(row).length===required.length && required.every(key=>Object.hasOwn(row,key)),
-    "demand",index,"书目需求字段不完整");
-  requireInput(Array.isArray(row.preferred) && row.preferred.length<=120,"demand",index,"书目清单过长");
-  const preferred=row.preferred.map(entry=>identifier(entry,"sku",index));
-  requireInput(new Set(preferred).size===preferred.length,"demand",index,"重复选择同一书目");
-  return {site:identifier(row.site,"site",index),language:language(row.language,index),
-    maximum:whole(row.maximum,1,3000,"maximum",index),minimumEdition:whole(row.minimumEdition,1,9999,"edition",index),preferred};
+const RICH_DEMAND_KEYS = new Set([
+  "id", "key", "code", "name", "registration",
+  "minimumCopies", "minCopies", "minimumQuantity", "minQuantity", "minimumOpenCopies",
+  "minOpenCopies", "minimum", "min", "need", "want",
+  "versions", "alternatives", "choices", "options", "editionOptions",
+  "editions", "editionList",
+]);
+
+function readDemand(value: unknown, index: number): Demand {
+  requireInput(value && typeof value === "object" && !Array.isArray(value), "demand", index, "需要书目需求对象");
+  const row = value as Record<string, unknown>;
+  const required = ["site", "language", "maximum", "minimumEdition", "preferred"];
+  requireInput(required.every(key => Object.hasOwn(row, key)),
+    "demand", index, "书目需求字段不完整");
+  requireInput(Array.isArray(row.preferred) && row.preferred.length <= 120, "demand", index, "书目清单过长");
+  const preferred = row.preferred.map(entry => identifier(entry, "sku", index));
+  requireInput(new Set(preferred).size === preferred.length, "demand", index, "重复选择同一书目");
+  const demand: Demand = {
+    site: identifier(row.site, "site", index),
+    language: language(row.language, index),
+    maximum: whole(row.maximum, 1, 3000, "maximum", index),
+    minimumEdition: whole(row.minimumEdition, 1, 9999, "edition", index),
+    preferred,
+  };
+  // 含月底候领扩展字段时，复用候选归一化与校验（别名、精确版次、最低份数等）。
+  if (Object.keys(row).some(key => RICH_DEMAND_KEYS.has(key))) {
+    const normalized = readCandidate(row, index);
+    if (normalized.id) demand.id = normalized.id;
+    if (normalized.minimumCopies > 0) demand.minimumCopies = normalized.minimumCopies;
+    demand.versions = normalized.versions;
+  }
+  return demand;
 }
 
 export function readDemands(value: unknown): Demand[] {
-  requireInput(Array.isArray(value) && value.length>0 && value.length<=256,"demand",0,"一次需要 1 到 256 项书目需求");
-  const rows=value.map(readDemand);
-  requireInput(new Set(rows.map(item=>item.site+"/"+item.language)).size===rows.length,"demand",0,"同点同语种的需求重复");
+  requireInput(Array.isArray(value) && value.length > 0 && value.length <= 256, "demand", 0, "一次需要 1 到 256 项书目需求");
+  const rows = value.map(readDemand);
+  requireInput(new Set(rows.map(item => item.site + "/" + item.language)).size === rows.length, "demand", 0, "同点同语种的需求重复");
   return rows;
 }
 
-function compareBooks(rank:Map<string,number>,a:Stock,b:Stock): number {
-  return (rank.get(a.sku) ?? rank.size) - (rank.get(b.sku) ?? rank.size) ||
-    order(a.sku,b.sku) || b.edition-a.edition || order(a.source,b.source);
-}
-
-export function plan(ledger:Ledger, demands:Demand[]) {
-  const available = new Map(ledger.books().map(row=>[row,row.total-row.dispatched]));
-  const output = [];
-  for (const request of demands) {
-    const {site,language:locale,maximum,minimumEdition,preferred}=request;
-    const limit=ledger.catalog.site(site)?.languages.get(locale);
-    requireInput(limit!==undefined,"site_language",0,"书屋没有登记此语种");
-    const rank=new Map(preferred.map((id,index)=>[id,index]));
-    let vacant=Math.min(maximum,limit-ledger.occupancy(site,locale));
-    const desired=vacant;
-    const choices=[...available.keys()].filter(row=>row.language===locale && row.edition>=minimumEdition &&
-      (!preferred.length || rank.has(row.sku)) && ledger.catalog.source(row.source,0).sites.has(site))
-      .sort((a,b)=>compareBooks(rank,a,b));
-    const proposed=[];
-    for(const row of choices) {
-      if (!vacant) break;
-      const free=available.get(row)!;
-      const copies=Math.min(vacant,free);
-      if(!copies) continue;
-      available.set(row,free-copies);
-      vacant-=copies;
-      proposed.push({sku:row.sku,language:locale,edition:row.edition,source:row.source,title:row.title,copies,proof:row.proof});
-    }
-    output.push({site,language:locale,requested:maximum,capacity:desired,proposed,
-      constrainedBySpace:maximum-desired,shortOfStock:vacant});
-  }
-  return output;
+/**
+ * 调拨建议：同一批需求交给全局候选配发口径（见 allocation.ts）。
+ * 选择顺序只由各登记的可用版本、余量与规范键决定，与需求数组的到达顺序
+ * 无关；既有调拨承诺占用的库存和站点配额会先被扣减，因此不会产生超发。
+ * 返回行与 demands 同序（保留旧的位置约定），并带旧字段
+ * requested/capacity/proposed/constrainedBySpace/shortOfStock 以及状态、原因。
+ */
+export function plan(ledger: Ledger, demands: Demand[]): CandidateResult[] {
+  const candidates = demands.map((demand, index) => readCandidate(demand, index));
+  const report = solveCandidates(ledger, candidates);
+  return demands.map(demand =>
+    report.requests.find(row => row.site === demand.site && row.language === demand.language)!);
 }

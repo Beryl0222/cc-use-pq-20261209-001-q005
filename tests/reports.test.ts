@@ -50,7 +50,7 @@ test("接收点的库存报告区分实收和仍在途，未撤销占用受余�
   assert.equal(local.copies,4);
 });
 
-test("调拨建议在两个需求间共享剩余库存，并报告空间和货源各自的限制",async()=>{
+test("调拨建议按约束紧度全局共享库存，先保障唯一合格版本，并报告空间与货源限制",async()=>{
   const {catalog,material}=await samples();
   const ledger=load(material,catalog);
   const result=plan(ledger,readDemands([
@@ -58,14 +58,42 @@ test("调拨建议在两个需求间共享剩余库存，并报告空间和货�
     {site:"sun",language:"km",maximum:4,minimumEdition:1,preferred:["Garden"]},
     {site:"sun",language:"zh",maximum:5,minimumEdition:3,preferred:["Myths"]},
   ]));
-  assert.deepEqual(result[0].proposed.map(x=>[x.source,x.copies]),[["donor",4],["local",1]]);
-  assert.equal(result[1].shortOfStock,3);
+  // 太阳站点 km 只有 donor 的 Garden 合格（local 未授权），约束最紧先锁定 3 份；
+  // 河畔可改用 local 的 4 份并补 donor 剩余 1 份，不再因输入顺序抢走唯一货源。
+  assert.deepEqual(result[0].proposed.map(x=>[x.source,x.copies]),[["donor",1],["local",4]]);
+  assert.equal(result[0].allocated,5);
+  assert.deepEqual(result[1].proposed.map(x=>[x.source,x.edition,x.copies]),[["donor",1,3]]);
+  assert.equal(result[1].shortOfStock,0);
   assert.equal(result[1].constrainedBySpace,1);
+  assert.equal(result[1].status,"fulfilled");
   assert.equal(result[2].shortOfStock,2);
   assert.equal(result[2].constrainedBySpace,3);
   assert.deepEqual(result[2].proposed,[]);
+  assert.equal(result[2].status,"unfulfilled");
+  assert.ok(result[2].reasons.some(row=>row.code==="edition_not_qualified"));
   assert.throws(()=>readDemands([{site:"sun",language:"zh",maximum:3,minimumEdition:1,preferred:["A","A"]}]),/重复/);
   assert.equal(ledger.tickets().length,1);
+});
+
+test("同一批需求打乱读取顺序后选择口径逐行稳定，且库存配额不超发",async()=>{
+  const {catalog,material}=await samples();
+  const demands=[
+    {site:"river",language:"km",maximum:5,minimumEdition:1,preferred:["Garden"]},
+    {site:"sun",language:"km",maximum:4,minimumEdition:1,preferred:["Garden"]},
+    {site:"sun",language:"zh",maximum:5,minimumEdition:3,preferred:["Myths"]},
+  ];
+  const view=(rows:ReturnType<typeof plan>)=>rows
+    .map(row=>[row.site+"/"+row.language,row.proposed.map(x=>[x.source,x.sku,x.edition,x.copies])] as const)
+    .sort((a,b)=>a[0]<b[0]?-1:Number(a[0]>b[0]));
+  const canonical=view(plan(load(material,catalog),readDemands(demands)));
+  for(const perm of [
+    [demands[2],demands[1],demands[0]],
+    [demands[1],demands[0],demands[2]],
+    [demands[0],demands[2],demands[1]],
+  ]) {
+    const shuffled=view(plan(load(material,catalog),readDemands(perm)));
+    assert.deepEqual(shuffled,canonical);
+  }
 });
 
 test("分页检查筛选条件，交班回执按标识非到达顺序排序",async()=>{

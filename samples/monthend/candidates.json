@@ -1,0 +1,34 @@
+{
+  "note": "月底候领批次：ridge 只接受 donor 的 Garden 版次 2；river 可用版次 2 或 local 的版次 1；sun 仅有 donor 授权且已有 Prior 承诺占用配额。",
+  "candidates": [
+    {
+      "id": "river-km",
+      "site": "river",
+      "language": "km",
+      "maximum": 5,
+      "minimumCopies": 1,
+      "versions": [
+        { "sku": "Garden", "edition": 2, "source": "donor", "rank": 0 },
+        { "sku": "Garden", "edition": 1, "source": "local", "rank": 1 }
+      ]
+    },
+    {
+      "id": "ridge-km",
+      "site": "ridge",
+      "language": "km",
+      "maximum": 4,
+      "minimumCopies": 1,
+      "versions": [
+        { "sku": "Garden", "edition": 2, "source": "donor" }
+      ]
+    },
+    {
+      "id": "sun-km",
+      "site": "sun",
+      "language": "km",
+      "maximum": 1,
+      "minimumEdition": 1,
+      "preferred": ["Garden"]
+    }
+  ]
+}
