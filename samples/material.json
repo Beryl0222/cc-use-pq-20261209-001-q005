@@ -1,0 +1,77 @@
+[
+  {
+    "source": "donor",
+    "id": "Winter",
+    "date": "2026-12-01",
+    "edition": 1,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "book",
+        "sku": "Myths",
+        "language": "zh",
+        "title": "山谷 & 河流",
+        "copies": 7,
+        "edition": 2
+      },
+      {
+        "kind": "book",
+        "sku": "Garden",
+        "language": "km",
+        "title": "សួនតូច",
+        "copies": 4,
+        "edition": 1
+      },
+      {
+        "kind": "send",
+        "sku": "Myths",
+        "language": "zh",
+        "site": "sun",
+        "ticket": "First",
+        "copies": 5
+      }
+    ]
+  },
+  {
+    "source": "donor",
+    "id": "Audit",
+    "date": "2026-12-02",
+    "edition": 2,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "receive",
+        "sku": "Myths",
+        "language": "zh",
+        "site": "sun",
+        "ticket": "First",
+        "copies": 2
+      },
+      {
+        "kind": "return",
+        "sku": "Myths",
+        "language": "zh",
+        "site": "sun",
+        "ticket": "First",
+        "copies": 1
+      }
+    ]
+  },
+  {
+    "source": "local",
+    "id": "New",
+    "date": "2026-12-03",
+    "edition": 1,
+    "cancelled": false,
+    "entries": [
+      {
+        "kind": "book",
+        "sku": "Garden",
+        "language": "km",
+        "title": "សួនតូច",
+        "copies": 4,
+        "edition": 1
+      }
+    ]
+  }
+]

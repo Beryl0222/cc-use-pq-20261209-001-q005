@@ -1,0 +1,11 @@
+[
+  {
+    "site": "river",
+    "language": "km",
+    "maximum": 5,
+    "minimumEdition": 1,
+    "preferred": [
+      "Garden"
+    ]
+  }
+]

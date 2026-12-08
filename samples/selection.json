@@ -1,0 +1,11 @@
+{
+  "source": "donor",
+  "sku": "Myths",
+  "language": "zh",
+  "receipts": [
+    {
+      "source": "donor",
+      "ticket": "First"
+    }
+  ]
+}

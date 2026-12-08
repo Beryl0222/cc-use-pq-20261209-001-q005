@@ -1,0 +1,56 @@
+{
+  "sources": [
+    {
+      "id": "donor",
+      "languages": [
+        "zh",
+        "km"
+      ],
+      "sites": [
+        "sun",
+        "river"
+      ],
+      "maximum": 20
+    },
+    {
+      "id": "local",
+      "languages": [
+        "km"
+      ],
+      "sites": [
+        "river"
+      ],
+      "maximum": 12
+    }
+  ],
+  "sites": [
+    {
+      "id": "river",
+      "name": "河畔书屋",
+      "capacity": [
+        {
+          "language": "zh",
+          "limit": 4
+        },
+        {
+          "language": "km",
+          "limit": 5
+        }
+      ]
+    },
+    {
+      "id": "sun",
+      "name": "晴日书屋",
+      "capacity": [
+        {
+          "language": "zh",
+          "limit": 6
+        },
+        {
+          "language": "km",
+          "limit": 3
+        }
+      ]
+    }
+  ]
+}
